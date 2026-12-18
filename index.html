@@ -3,128 +3,171 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Laboratori RSA</title>
+  <title>Laboratori RShA</title>
+  <meta name="description" content="Laboratori RShA: shifrimi, deshifrimi dhe nënshkrimi digjital me numra të vegjël, hap pas hapi.">
   <link rel="stylesheet" href="style.css">
   <script src="script.js" defer></script>
 </head>
 <body>
   <header>
-    <h1>Laboratori RSA</h1>
-    <p class="subtitle">Shifrimi dhe nënshkrimi digjital</p>
-    <p>Universiteti “Aleksandër Moisiu” Durrës (UAMD)<br>
-      Punoi: Sabian Zhupa · Pedagogu: prof. Artur Baxhaku</p>
-    <p class="warning"><strong>RSA aritmetik për ushtrime. Parametra të vegjël, pa hash ose padding. Vetëm për demonstrim.</strong></p>
+    <svg class="logo" viewBox="4 1 16 22" aria-hidden="true">
+      <path d="M7.5 11V8a4.5 4.5 0 0 1 9 0v3" fill="none" stroke="currentColor" stroke-width="2"/>
+      <rect x="4" y="11" width="16" height="11" rx="1.5" fill="currentColor"/>
+      <path d="M12 15v3" stroke="#ffffff" stroke-width="2" stroke-linecap="round"/>
+    </svg>
+    <div class="brand">
+      <h1>Laboratori RShA</h1>
+      <p>Laboratori i Kriptografisë</p>
+    </div>
+    <div class="header-buttons">
+      <button type="button" id="button-help" aria-haspopup="dialog">Si përdoret?</button>
+      <button type="button" id="button-about" aria-haspopup="dialog">Rreth projektit</button>
+    </div>
   </header>
 
   <main>
-    <!-- A. ÇELËSAT -->
-    <section aria-labelledby="title-keys">
-      <h2 id="title-keys">A. Çelësat</h2>
+    <!-- USHTRIMI: çdo fushë është vetëm një herë në faqe -->
+    <!-- SKEDAT: secila ka një shembull dhe e ruan punën e vet -->
+    <div class="tabs" role="group" aria-label="Skedat e laboratorit">
+      <button type="button" id="tab-full" aria-pressed="true">Ushtrimi i plotë</button>
+      <button type="button" id="tab-cipher" aria-pressed="false">Shifrim dhe deshifrim</button>
+      <button type="button" id="tab-sign" aria-pressed="false">Nënshkrim dhe verifikim</button>
+    </div>
 
-      <div class="fields">
-        <div class="field">
+    <form id="exercise" autocomplete="off" novalidate aria-labelledby="task">
+      <!-- Titulli, fjalia dhe kërkesat shkruhen nga "examples" ose "guidance" te script.js -->
+      <div class="heading">
+        <h2 id="task"></h2>
+        <button type="button" class="plain" id="button-restore" hidden>Rikthe shembullin</button>
+        <button type="button" class="plain" id="button-reset">Pastro</button>
+      </div>
+      <p id="intro"></p>
+      <ul id="tasks"></ul>
+
+      <div class="fields" id="fields">
+        <div class="field" id="field-n" hidden>
+          <label for="input-n">Moduli n</label>
+          <input id="input-n" type="text" inputmode="numeric" autocomplete="off" aria-describedby="input-n-error">
+          <p class="error" id="input-n-error" role="alert"></p>
+        </div>
+        <div class="field" id="field-p">
           <label for="input-p">Numri i thjeshtë p</label>
           <input id="input-p" type="text" inputmode="numeric" autocomplete="off" aria-describedby="input-p-error">
           <p class="error" id="input-p-error" role="alert"></p>
         </div>
-        <div class="field">
+        <div class="field" id="field-q">
           <label for="input-q">Numri i thjeshtë q</label>
           <input id="input-q" type="text" inputmode="numeric" autocomplete="off" aria-describedby="input-q-error">
           <p class="error" id="input-q-error" role="alert"></p>
         </div>
-        <div class="field">
+        <div class="field" id="field-e">
           <label for="input-e">Eksponenti publik e</label>
           <input id="input-e" type="text" inputmode="numeric" autocomplete="off" aria-describedby="input-e-error">
           <p class="error" id="input-e-error" role="alert"></p>
         </div>
+        <div class="field" id="field-c" hidden>
+          <label for="input-c">Teksti i shifruar C</label>
+          <input id="input-c" type="text" inputmode="numeric" autocomplete="off" aria-describedby="input-c-error">
+          <p class="error" id="input-c-error" role="alert"></p>
+        </div>
+        <div class="field" id="field-m">
+          <label for="input-m">Teksti i hapur m</label>
+          <input id="input-m" type="text" inputmode="numeric" autocomplete="off" aria-describedby="input-m-error">
+          <p class="error" id="input-m-error" role="alert"></p>
+        </div>
+        <div class="field" id="field-s" hidden>
+          <label for="input-s">Nënshkrimi S</label>
+          <input id="input-s" type="text" inputmode="numeric" autocomplete="off" aria-describedby="input-s-error">
+          <p class="error" id="input-s-error" role="alert"></p>
+        </div>
       </div>
-      <p class="hint">p dhe q: të thjeshtë, tekë, të ndryshëm, nga 3 deri në 997. Për e duhet 1 &lt; e &lt; φ(n) dhe PMP(e, φ(n)) = 1.</p>
+
+      <p class="hint" id="hint" hidden></p>
+
+      <p class="given" id="given" hidden>
+        <input type="checkbox" id="check-given" autocomplete="off">
+        <label for="check-given" id="check-given-label"></label>
+      </p>
 
       <div class="buttons">
-        <button type="button" id="button-example">Ngarko shembull</button>
-        <button type="button" id="button-keys">Gjenero çelësat</button>
-        <button type="button" id="button-reset">Pastro</button>
+        <button type="submit" class="primary" id="button-solve">Zgjidh ushtrimin</button>
+        <button type="button" id="button-steps">Hap pas hapi</button>
       </div>
 
-      <h3>H1 — Gjej n dhe φ(n)</h3>
-      <p><strong>Qëllimi:</strong> gjejmë modulin n dhe φ(n) nga p dhe q. Faktorët janë të dhënë, prandaj nuk duhet faktorizimi i Fermat-it.</p>
-      <p><strong>Formula:</strong> n = p · q dhe φ(n) = (p − 1)(q − 1)</p>
-      <div class="result" id="result-n-phi" aria-live="polite"></div>
+      <p class="hint">Vetëm për ushtrime me numra të vegjël. Pa hash ose padding.</p>
+    </form>
 
-      <h3>H2 — Gjej d</h3>
-      <p><strong>Qëllimi:</strong> gjejmë eksponentin privat d, inversin e e-së modulo φ(n). Ai ekziston vetëm kur PMP(e, φ(n)) = 1.</p>
-      <p><strong>Formula:</strong> 1 = a · φ(n) + b · e, prej nga d = b mod φ(n)</p>
-      <div class="result" id="result-d"></div>
+    <p class="notice" id="notice" role="status"></p>
+
+    <!-- REZULTATI: i njëjti vend për përfundimin dhe për hapat -->
+    <section id="result" aria-labelledby="result-title" hidden>
+      <div id="step-nav">
+        <p id="step-progress" role="status"></p>
+        <progress id="step-bar" aria-hidden="true" value="1" max="4"></progress>
+        <div class="buttons">
+          <button type="button" id="button-back">Mbrapa</button>
+          <button type="button" class="primary" id="button-next">Hapi tjetër</button>
+          <button type="button" id="button-finish">Shfaq përfundimin</button>
+        </div>
+      </div>
+
+      <h2 id="result-title" tabindex="-1"></h2>
+      <div id="step-content"></div>
+      <div id="summary"></div>
+
+      <div class="buttons" id="result-actions">
+        <button type="button" id="button-all-steps" aria-expanded="false" aria-controls="all-steps">Shiko hapat</button>
+        <button type="button" id="button-edit">Ndrysho vlerat</button>
+      </div>
+
+      <div id="all-steps" hidden></div>
     </section>
 
-    <!-- B. SHIFRIMI DHE DESHIFRIMI -->
-    <section aria-labelledby="title-cipher">
-      <h2 id="title-cipher">B. Shifrimi dhe deshifrimi</h2>
-      <p class="hint">Butonat aktivizohen pasi të gjenerosh çelësat te seksioni A. Vlerat duhet të jenë nga 0 deri në n − 1.</p>
-
-      <div class="fields">
-        <div class="field">
-          <label for="cipher-m">Mesazhi M</label>
-          <input id="cipher-m" type="text" inputmode="numeric" autocomplete="off" aria-describedby="cipher-m-error">
-          <p class="error" id="cipher-m-error" role="alert"></p>
-        </div>
-        <div class="field">
-          <label for="cipher-c">Teksti i shifruar C</label>
-          <input id="cipher-c" type="text" inputmode="numeric" autocomplete="off" aria-describedby="cipher-c-error">
-          <p class="error" id="cipher-c-error" role="alert"></p>
-        </div>
-      </div>
+    <!-- RAPORTI: prova krahasuese ka fushën e vet dhe nuk i prek hyrjet -->
+    <section id="report" aria-labelledby="report-title" hidden>
+      <h2 id="report-title">Raporti i ushtrimit</h2>
+      <div id="report-content"></div>
 
       <div class="buttons">
-        <button type="button" id="button-encrypt" disabled>Shifro</button>
-        <button type="button" id="button-decrypt" disabled>Deshifro</button>
+        <button type="button" id="button-try">Provo me një mesazh tjetër</button>
       </div>
-
-      <h3>H3 — Shifro mesazhin</h3>
-      <p><strong>Qëllimi:</strong> e kthejmë M në C me çelësin publik (n, e).</p>
-      <p><strong>Formula:</strong> C = M<sup>e</sup> mod n</p>
-      <div class="result" id="result-encrypt" aria-live="polite"></div>
-
-      <h3>H4 — Deshifro mesazhin</h3>
-      <p><strong>Qëllimi:</strong> e rikthejmë mesazhin nga fusha C me çelësin privat (n, d).</p>
-      <p><strong>Formula:</strong> M′ = C<sup>d</sup> mod n</p>
-      <div class="result" id="result-decrypt" aria-live="polite"></div>
-    </section>
-
-    <!-- C. NËNSHKRIMI DHE VERIFIKIMI -->
-    <section aria-labelledby="title-signature">
-      <h2 id="title-signature">C. Nënshkrimi dhe verifikimi</h2>
-      <p>Prova kryesore: nënshkruaj M, pastaj ndrysho vetëm M dhe shtyp “Verifiko”. Nënshkrimi S mbetet i njëjti.</p>
-      <p class="hint">Përdoren çelësat e seksionit A. Vlerat duhet të jenë nga 0 deri në n − 1.</p>
-
-      <div class="fields">
+      <form id="trial" autocomplete="off" novalidate hidden>
         <div class="field">
-          <label for="sign-m">Mesazhi M</label>
-          <input id="sign-m" type="text" inputmode="numeric" autocomplete="off" aria-describedby="sign-m-error">
-          <p class="error" id="sign-m-error" role="alert"></p>
+          <label for="input-trial">Mesazhi i provës m</label>
+          <input id="input-trial" type="text" inputmode="numeric" autocomplete="off" aria-describedby="input-trial-error">
+          <p class="error" id="input-trial-error" role="alert"></p>
         </div>
-        <div class="field">
-          <label for="sign-s">Nënshkrimi S</label>
-          <input id="sign-s" type="text" inputmode="numeric" autocomplete="off" aria-describedby="sign-s-error">
-          <p class="error" id="sign-s-error" role="alert"></p>
+        <div class="buttons">
+          <button type="submit" class="primary">Verifiko përsëri</button>
+          <button type="button" id="button-sign-again">Nënshkruaj përsëri</button>
         </div>
-      </div>
+      </form>
 
-      <div class="buttons">
-        <button type="button" id="button-sign" disabled>Nënshkruaj</button>
-        <button type="button" id="button-verify" disabled>Verifiko</button>
-      </div>
-
-      <h3>H1 — Nënshkruaj mesazhin</h3>
-      <p><strong>Qëllimi:</strong> krijojmë nënshkrimin S me çelësin privat (n, d), që e ka vetëm nënshkruesi.</p>
-      <p><strong>Formula:</strong> S = M<sup>d</sup> mod n</p>
-      <div class="result" id="result-sign" aria-live="polite"></div>
-
-      <h3>H2 — Verifiko nënshkrimin</h3>
-      <p><strong>Qëllimi:</strong> me çelësin publik (n, e) kontrollojmë nëse S i përket mesazhit M që është tani në fushë.</p>
-      <p><strong>Formula:</strong> M′ = S<sup>e</sup> mod n. Nënshkrimi është i vlefshëm kur M′ = M.</p>
-      <div class="result" id="result-verify" aria-live="polite"></div>
+      <p id="report-conclusion" role="status"></p>
     </section>
   </main>
+
+  <!-- DIALOGËT: hapen me showModal() te script.js -->
+  <dialog id="dialog-help" aria-labelledby="dialog-help-title">
+    <h2 id="dialog-help-title">Si përdoret?</h2>
+    <ol>
+      <li>Zgjidh një skedë. Përdor shembullin e saj ose vendos vlerat e tua.</li>
+      <li>Shtyp “Zgjidh ushtrimin” për rezultatin ose “Hap pas hapi” për të ndjekur formulat.</li>
+      <li>Hap “Shiko llogaritjet” për tabelat. Kthehu me “Mbrapa” pa humbur vlerat.</li>
+      <li>Te raporti, shtyp “Provo me një mesazh tjetër” për të parë nëse nënshkrimi i vjetër vlen ende.</li>
+    </ol>
+    <button type="button" class="primary">Mbyll</button>
+  </dialog>
+
+  <dialog id="dialog-about" aria-labelledby="dialog-about-title">
+    <h2 id="dialog-about-title">Rreth projektit</h2>
+    <p>Universiteti “Aleksandër Moisiu” Durrës (UAMD)<br>
+      Master i Shkencave Kompjuterike të Aplikuara</p>
+    <p><strong>Lënda:</strong> Laboratori i Kriptografisë<br>
+      <strong>Studenti:</strong> Sabian Zhupa<br>
+      <strong>Pedagogu:</strong> Prof. Artur Baxhaku</p>
+    <p><strong>Qëllimi:</strong> Ky laborator demonstron si Alice shifron një mesazh, si Bobi e deshifron dhe e nënshkruan dhe si verifikohet nënshkrimi me çelësin publik të Bobit.</p>
+    <button type="button" class="primary">Mbyll</button>
+  </dialog>
 </body>
 </html>
