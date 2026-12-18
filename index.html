@@ -17,7 +17,7 @@
     </svg>
     <div class="brand">
       <h1>Laboratori RShA</h1>
-      <p>Laboratori i Kriptografisë</p>
+      <p>Kriptografi</p>
     </div>
     <div class="header-buttons">
       <button type="button" id="button-help" aria-haspopup="dialog">Si përdoret?</button>
@@ -26,7 +26,6 @@
   </header>
 
   <main>
-    <!-- USHTRIMI: çdo fushë është vetëm një herë në faqe -->
     <!-- SKEDAT: secila ka një shembull dhe e ruan punën e vet -->
     <div class="tabs" role="group" aria-label="Skedat e laboratorit">
       <button type="button" id="tab-full" aria-pressed="true">Ushtrimi i plotë</button>
@@ -34,6 +33,7 @@
       <button type="button" id="tab-sign" aria-pressed="false">Nënshkrim dhe verifikim</button>
     </div>
 
+    <!-- USHTRIMI: çdo fushë është vetëm një herë në faqe -->
     <form id="exercise" autocomplete="off" novalidate aria-labelledby="task">
       <!-- Titulli, fjalia dhe kërkesat shkruhen nga "examples" ose "guidance" te script.js -->
       <div class="heading">
@@ -137,6 +137,7 @@
           <input id="input-trial" type="text" inputmode="numeric" autocomplete="off" aria-describedby="input-trial-error">
           <p class="error" id="input-trial-error" role="alert"></p>
         </div>
+        <p class="hint" id="trial-hint">“Verifiko përsëri” përdor nënshkrimin ekzistues S. “Nënshkruaj përsëri” krijon një nënshkrim të ri me çelësin privat.</p>
         <div class="buttons">
           <button type="submit" class="primary">Verifiko përsëri</button>
           <button type="button" id="button-sign-again">Nënshkruaj përsëri</button>
@@ -163,7 +164,7 @@
     <h2 id="dialog-about-title">Rreth projektit</h2>
     <p>Universiteti “Aleksandër Moisiu” Durrës (UAMD)<br>
       Master i Shkencave Kompjuterike të Aplikuara</p>
-    <p><strong>Lënda:</strong> Laboratori i Kriptografisë<br>
+    <p><strong>Lënda:</strong> Kriptografi<br>
       <strong>Studenti:</strong> Sabian Zhupa<br>
       <strong>Pedagogu:</strong> Prof. Artur Baxhaku</p>
     <p><strong>Qëllimi:</strong> Ky laborator demonstron si Alice shifron një mesazh, si Bobi e deshifron dhe e nënshkruan dhe si verifikohet nënshkrimi me çelësin publik të Bobit.</p>

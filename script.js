@@ -32,42 +32,44 @@ function gcd(a, b) {
   return a;
 }
 
-// Euklidi i zgjeruar. Çdo mbetje mbahet si kombinim: mbetja = a · phi + b · e.
+// Inversi i e-së modulo phi: pjesëtimet e Euklidit, pastaj zëvendësimet nga poshtë lart.
 function modInverse(e, phi) {
-  let r0 = phi; // phi = 1 · phi + 0 · e
-  let a0 = 1;
-  let b0 = 0;
-  let r1 = e; //   e = 0 · phi + 1 · e
-  let a1 = 0;
-  let b1 = 1;
-  const steps = [];
-
-  while (r1 !== 0) {
-    const quotient = Math.floor(r0 / r1);
-    const remainder = r0 % r1;
-
-    // remainder = r0 − quotient · r1, prandaj edhe koeficientët zbriten njësoj.
-    const a2 = a0 - quotient * a1;
-    const b2 = b0 - quotient * b1;
-    steps.push({ dividend: r0, divisor: r1, quotient: quotient, remainder: remainder, a: a2, b: b2 });
-
-    r0 = r1;
-    a0 = a1;
-    b0 = b1;
-    r1 = remainder;
-    a1 = a2;
-    b1 = b2;
+  // 1. PMP(phi, e) me pjesëtime të njëpasnjëshme, derisa mbetja të bëhet 0.
+  const divisions = [];
+  let dividend = phi;
+  let divisor = e;
+  while (divisor !== 0) {
+    const quotient = Math.floor(dividend / divisor);
+    const remainder = dividend % divisor;
+    divisions.push({ dividend: dividend, divisor: divisor, quotient: quotient, remainder: remainder });
+    dividend = divisor;
+    divisor = remainder;
   }
 
-  // Këtu r0 = PMP(e, phi). Nëse nuk është 1, inversi nuk ekziston.
-  if (r0 !== 1) {
+  // Pjesëtuesi i fundit jozero është PMP. Nëse nuk është 1, inversi nuk ekziston.
+  if (dividend !== 1) {
     return null;
   }
 
-  // 1 = a0 · phi + b0 · e, pra b0 · e ≡ 1 (mod phi).
-  // b0 mund të jetë negativ dhe % në JavaScript e ruan shenjën, prandaj shtojmë phi.
-  const d = ((b0 % phi) + phi) % phi;
-  return { d: d, a: a0, b: b0, steps: steps };
+  // 2. Nga poshtë lart. Në çdo rresht: 1 = a · dividend + b · divisor.
+  // Rreshti i fundit ka divisor = 1, pra 1 = 0 · dividend + 1 · divisor.
+  let a = 0;
+  let b = 1;
+  const substitutions = [];
+  for (let i = divisions.length - 2; i >= 0; i--) {
+    const row = divisions[i];
+    // Vendosim remainder = dividend − quotient · divisor dhe mbledhim koeficientët.
+    const oldA = a;
+    const oldB = b;
+    a = oldB;
+    b = oldA - row.quotient * oldB;
+    substitutions.push({ row: row, oldA: oldA, oldB: oldB, a: a, b: b });
+  }
+
+  // 3. Bézout: 1 = a · phi + b · e, pra b · e ≡ 1 (mod phi).
+  // b është gjithmonë mes −phi dhe phi. Kur është negativ, shtojmë phi.
+  const d = b < 0 ? b + phi : b;
+  return { d: d, a: a, b: b, divisions: divisions, substitutions: substitutions };
 }
 
 // Square & Multiply: base^exp mod n. Përdoret nga të katër veprimet.
@@ -122,7 +124,7 @@ const examples = {
     tasks: [
       "Gjej faktorët e modulit me metodën e Fermatit.",
       "Rikthe leximin e sensorit dhe kontrolloje duke e shifruar përsëri.",
-      "Nënshkruaj leximin dhe kontrollo nëse firma vlen edhe kur matja ndryshon."
+      "Nënshkruaj leximin dhe kontrollo nëse nënshkrimi vlen edhe kur matja ndryshon."
     ],
     values: { n: 779, e: 43, C: 362 },
     subject: { name: "matja", pronoun: "ajo" }
@@ -185,7 +187,7 @@ const guidance = {
     ]
   },
   verify: {
-    intro: "Vendos çelësin publik të Bobit (n, e), tekstin e hapur m dhe nënshkrimin S. Faktorët dhe d nuk kërkohen.",
+    intro: "Vendos çelësin publik të Bobit (n, e), tekstin e hapur m dhe nënshkrimin S. Çelësi privat nuk kërkohet.",
     tasks: [
       "Llogarit m′ nga S me çelësin publik.",
       "Krahaso m′ me m."
@@ -204,12 +206,13 @@ let exercise = "full";
 let currentKeys = null; //  { p, q, n, phi, e, d, divisor, inverse, fermat }, te "verify" vetëm { n, e }
 let encryption = null; //   { m, C, power }
 let decryption = null; //   { C, recovered, m, power, check }, m = null kur C është e dhënë
-let signature = null; //    { m, S, power }, vetëm kur S u krijua këtu
+let signature = null; //    { m, S, power }, vetëm kur S krijohet në këtë ushtrim
 let verification = null; // { m, S, recovered, power }, për mesazhin origjinal
 
 // Prova krahasuese te raporti. Ka fushën e vet dhe nuk i prek hyrjet.
 let trialOpen = false;
-let trial = null; //        { m, S, recovered, power }, për mesazhin e ndryshuar
+let trial = null; //        { m, S, recovered, power }: mesazhi i provës me S ekzistues
+let newSignature = null; // { m, S, recovered, power }: mesazhi i provës me S të ri
 
 // Çfarë shihet nën formular.
 // name: "none", "summary" (përfundimi) ose "steps" (hap pas hapi). open: "Shiko hapat".
@@ -265,6 +268,8 @@ function showError(inputId, message, dependsOnKeys = false) {
     error.textContent = "Gabim: " + message;
     input.setAttribute("aria-invalid", "true");
   }
+  // Ruhen edhe te fusha, që gabimi të rikthehet kur ndërrohet skeda.
+  input.dataset.error = message;
   input.dataset.dependsOnKeys = dependsOnKeys;
 }
 
@@ -329,8 +334,8 @@ function readPrimes() {
   return { p: p, q: q, fermat: null };
 }
 
-// Kontrollet e n që nuk kërkojnë faktorët. Vlejnë të njëjtët kufij si për p dhe q.
-function readN() {
+// Lexon n dhe gjen p e q me metodën e Fermatit. Vlejnë të njëjtët kufij si për p dhe q.
+function readModulus() {
   const n = readInteger("input-n", "n");
   if (n === null) {
     return null;
@@ -348,17 +353,8 @@ function readN() {
     return null;
   }
   const root = Math.round(Math.sqrt(n));
-  if (root * root === n) {
+  if (root * root === n && isPrime(root)) {
     showError("input-n", "n = " + root + " · " + root + ", por p dhe q duhet të jenë të ndryshëm.");
-    return null;
-  }
-  return n;
-}
-
-// Lexon n dhe gjen p e q me metodën e Fermatit.
-function readModulus() {
-  const n = readN();
-  if (n === null) {
     return null;
   }
   const fermat = fermatFactor(n);
@@ -389,8 +385,10 @@ function readBlock(inputId, name) {
 // Kur një kontroll dështon, shfaq gabimin dhe kthen false.
 // ---------------------------------------------------------------
 
+// Një validim i vetëm për të gjitha veprimet. Te "verify" faktorët shërbejnë vetëm
+// për të kontrolluar n dhe e. Verifikimi vetë përdor n, e, m dhe S, kurrë d.
 function generateKeys() {
-  const factors = exercise === "full" ? readModulus() : readPrimes();
+  const factors = usesModulus() ? readModulus() : readPrimes();
   const e = readInteger("input-e", "e");
   if (factors === null || e === null) {
     return false;
@@ -405,32 +403,16 @@ function generateKeys() {
   }
   const divisor = gcd(e, phi);
   if (divisor !== 1) {
-    showError("input-e", "PMP(" + e + ", " + phi + ") = " + divisor + ", jo 1. Ky e nuk ka invers modulo φ(n).", true);
+    showError("input-e", "PMP(" + phi + ", " + e + ") = " + divisor + ", jo 1. Ky e nuk ka invers modulo φ(n).", true);
     return false;
+  }
+  if (exercise === "verify") {
+    currentKeys = { n: n, e: e };
+    return true;
   }
   const inverse = modInverse(e, phi);
 
   currentKeys = { p: p, q: q, n: n, phi: phi, e: e, d: inverse.d, divisor: divisor, inverse: inverse, fermat: fermat };
-  return true;
-}
-
-// Vetëm verifikim: mjafton çelësi publik. Nuk kërkohen faktorët dhe nuk gjendet d.
-function readPublicKey() {
-  const n = readN();
-  const e = readInteger("input-e", "e");
-  if (n === null || e === null) {
-    return false;
-  }
-  if (e <= 1 || e >= n) {
-    showError("input-e", "duhet 1 < e < n, ku n = " + n + ".", true);
-    return false;
-  }
-  // φ(n) = (p − 1)(q − 1) është gjithmonë çift, prandaj e çift nuk ka kurrë invers.
-  if (e % 2 === 0) {
-    showError("input-e", "e = " + e + " është çift, prandaj nuk ka invers modulo φ(n).");
-    return false;
-  }
-  currentKeys = { n: n, e: e };
   return true;
 }
 
@@ -472,15 +454,9 @@ function signMessage() {
   if (m === null) {
     return false;
   }
-  createSignature(m);
-  return true;
-}
-
-function createSignature(m) {
   const power = modPow(m, currentKeys.d, currentKeys.n);
   signature = { m: m, S: power.result, power: power };
-  verification = null;
-  clearTrial();
+  return true;
 }
 
 // m′ = S^e mod n. Vetëm çelësi publik: verifikuesi nuk e njeh d.
@@ -513,18 +489,29 @@ function formatSigned(x) {
   return String(x);
 }
 
-// Pjesëtimet e Euklidit nga modInverse.
-function euclidTable(steps) {
+// Algoritmi i Euklidit: pjesëtimet, pastaj zëvendësimet nga poshtë lart.
+function euclidTables({ divisions, substitutions }) {
   let html = `<details>
-    <summary>Shiko llogaritjet: Euklidi i zgjeruar</summary>
-    <div class="table" tabindex="0" role="region" aria-label="Tabela e Euklidit">
-    <table><tr><th>Pjesëtimi</th><th>Mbetja = a · φ(n) + b · e</th></tr>`;
-  for (const step of steps) {
-    html += `<tr>
-      <td>${step.dividend} = ${step.quotient} · ${step.divisor} + ${step.remainder}</td>
-      <td>${step.remainder} = ${formatSigned(step.a)} · ${currentKeys.phi} + ${formatSigned(step.b)} · ${currentKeys.e}</td>
-    </tr>`;
+    <summary>Shiko llogaritjet: Algoritmi i Euklidit</summary>
+    <p><strong>1. Pjesëtimet e njëpasnjëshme me mbetje.</strong> Mbetja e fundit jozero është PMP.</p>
+    <div class="table" tabindex="0" role="region" aria-label="Pjesëtimet e Euklidit">
+    <table><tr><th>Pjesëtimi</th></tr>`;
+  for (const row of divisions) {
+    html += `<tr><td>${row.dividend} = ${row.quotient} · ${row.divisor} + ${row.remainder}</td></tr>`;
   }
+  html += `</table></div>
+    <p><strong>2. Zëvendësimet nga poshtë lart.</strong> Nisim nga rreshti me mbetje 1. Çdo herë zëvendësojmë mbetjen e rreshtit më sipër.</p>
+    <div class="table" tabindex="0" role="region" aria-label="Zëvendësimet nga poshtë lart">
+    <table><tr><th>Zëvendësimi</th><th>Pas mbledhjes</th></tr>`;
+  substitutions.forEach(function ({ row, oldA, oldB, a, b }, i) {
+    const remainder = `${row.dividend} − ${row.quotient} · ${row.divisor}`;
+    // Rreshti i parë është vetë pjesëtimi me mbetje 1.
+    const replaced = i === 0 ? remainder : `${formatSigned(oldA)} · ${row.divisor} + ${formatSigned(oldB)} · (${remainder})`;
+    html += `<tr>
+      <td>1 = ${replaced}</td>
+      <td>1 = ${formatSigned(a)} · ${row.dividend} + ${formatSigned(b)} · ${row.divisor}</td>
+    </tr>`;
+  });
   return html + "</table></div></details>";
 }
 
@@ -563,9 +550,10 @@ function fermatHtml() {
   const { p, q, n, phi, fermat } = currentKeys;
   const { t, r, rows } = fermat;
   return `<p><strong>Qëllimi:</strong> zbërthejmë n në p · q dhe llogarisim φ(n).</p>
+    <p>Faktorizimi bëhet këtu vetëm për qëllime didaktike, me n të vogël. Në praktikë Bobi i njeh p dhe q, sepse i zgjedh vetë kur krijon çelësat.</p>
     <p><strong>Formula:</strong> t<sup>2</sup> − n = r<sup>2</sup>, p = t − r, q = t + r, φ(n) = (p − 1)(q − 1)</p>
     <p><strong>Moduli:</strong> n = ${n}</p>
-    <p><strong>Provat:</strong> √${n} ≈ ${Math.sqrt(n).toFixed(2).replace(".", ",")}, prandaj nisim nga t = ⌈√n⌉ = ${rows[0].t} dhe e rrisim me 1 derisa t<sup>2</sup> − n të jetë katror i plotë.</p>
+    <p><strong>Provat:</strong> √${n} ≈ ${Math.sqrt(n).toFixed(4).replace(".", ",")}, prandaj nisim nga t = ⌈√n⌉ = ${rows[0].t} dhe e rrisim me 1 derisa t<sup>2</sup> − n të jetë katror i plotë.</p>
     ${fermatTable(rows)}
     <p><strong>Zëvendësimi:</strong> ${t}<sup>2</sup> − ${n} = ${r * r} = ${r}<sup>2</sup>, pra p = ${t} − ${r} = ${p} dhe q = ${t} + ${r} = ${q}</p>
     <p><strong>Kontrolli:</strong> p · q = ${p} · ${q} = ${p * q} = n</p>
@@ -584,13 +572,14 @@ function modulusHtml() {
 function privateExponentHtml() {
   const { n, phi, e, d, divisor, inverse } = currentKeys;
   const b = formatSigned(inverse.b);
-  return `<p><strong>Qëllimi:</strong> gjejmë eksponentin privat d, inversin e e-së modulo φ(n). Ai ekziston vetëm kur PMP(e, φ(n)) = 1.</p>
+  return `<p><strong>Qëllimi:</strong> gjejmë eksponentin privat d, inversin e e-së modulo φ(n). Ai ekziston vetëm kur PMP(φ(n), e) = 1.</p>
     <p><strong>Formula:</strong> d = e<sup>−1</sup> mod φ(n). Nga 1 = a · φ(n) + b · e del d = b mod φ(n).</p>
     <p><strong>Moduli:</strong> φ(n) = ${phi}</p>
-    <p><strong>Kushti:</strong> PMP(${e}, ${phi}) = ${divisor}, pra inversi ekziston.</p>
-    ${euclidTable(inverse.steps)}
-    <p><strong>Bézout:</strong> 1 = ${formatSigned(inverse.a)} · ${phi} + ${b} · ${e}</p>
-    <p><strong>Zëvendësimi:</strong> d = ${b} mod ${phi}${inverse.b < 0 ? ` = ${b} + ${phi}` : ""}</p>
+    <p><strong>Kushti:</strong> PMP(φ(n), e) = PMP(${phi}, ${e}) = ${divisor}, pra inversi ekziston.</p>
+    ${euclidTables(inverse)}
+    <p><strong>Barazimi i Bézout-it:</strong> 1 = ${formatSigned(inverse.a)} · ${phi} + ${b} · ${e}</p>
+    <p><strong>Koeficienti pranë e:</strong> b = ${b}</p>
+    <p><strong>Zëvendësimi:</strong> d = ${b} mod ${phi}${inverse.b < 0 ? ` = ${b} + ${phi} = ${d}` : ` = ${d}, sepse b është pozitiv`}</p>
     <p><strong>Rezultati:</strong> d = ${d}</p>
     <p><strong>Kontrolli:</strong> e · d mod φ(n) = ${e} · ${d} mod ${phi} = ${e * d} mod ${phi} = ${(e * d) % phi}</p>
     <p><strong>Çelësi publik i Bobit:</strong> (n, e) = (${n}, ${e})<br>
@@ -620,15 +609,16 @@ function decryptHtml() {
 }
 
 function signHtml() {
-  const recovered = exercise === "full" && signature.m === decryption.recovered;
-  return `<p><strong>Qëllimi:</strong> Bobi nënshkruan tekstin m${recovered ? " që sapo u deshifrua" : ""} me çelësin e tij privat (n, d), që e ka vetëm ai.</p>
+  const full = exercise === "full";
+  return (full ? `<p>Këtu nis nënshkrimi, me hapat e vet H1 dhe H2.</p>` : "") +
+    `<p><strong>Qëllimi:</strong> Bobi nënshkruan tekstin m${full ? " që sapo u deshifrua" : ""} me çelësin e tij privat (n, d).</p>
     <p><strong>Formula:</strong> S = m<sup>d</sup> mod n</p>` +
     powerResult("S", signature.m, currentKeys.d, currentKeys.n, signature.power) +
     `<p>Nënshkrimi S = ${signature.S} u krijua për m = ${signature.m}.</p>`;
 }
 
 function verifyHtml() {
-  return `<p><strong>Qëllimi:</strong> me çelësin publik i Bobit (n, e) kontrollojmë nëse nënshkrimi S i përket tekstit m.</p>
+  return `<p><strong>Qëllimi:</strong> me çelësin publik të Bobit (n, e) kontrollojmë nëse nënshkrimi S i përket tekstit m.</p>
     <p><strong>Formula:</strong> m′ = S<sup>e</sup> mod n. Nënshkrimi është i vlefshëm kur m′ = m.</p>` +
     powerResult("m′", verification.S, currentKeys.e, currentKeys.n, verification.power) +
     `<p><strong>Krahasimi:</strong> ${compareNumbers(verification.recovered, verification.m)}</p>
@@ -677,7 +667,7 @@ function summaryHtml() {
     html = `<p>Nënshkrimi <strong>S = ${verification.S}</strong>${origin}. Verifikimi jep <strong>m′ = ${verification.recovered}</strong>.</p>
       ${verdictHtml()}`;
     if (exercise === "verify") {
-      keys = `U përdor vetëm çelësi publik i Bobit (${n}, ${e}). Nuk u kërkuan faktorët dhe as d.`;
+      keys = `U përdor vetëm çelësi publik i Bobit (${n}, ${e}). Çelësi privat nuk u përdor.`;
     }
   }
   return `<div class="summary">${html}<p class="hint">${keys}</p></div>`;
@@ -709,12 +699,27 @@ function trialTableHtml() {
   } else if (trialOpen) {
     rows += `<tr><th scope="row">I ndryshuar</th><td>—</td><td>${verification.S}</td><td>—</td><td>Pa verifikuar</td></tr>`;
   }
+  if (newSignature !== null) {
+    rows += row("Nënshkrim i ri", newSignature);
+  }
   return `<p><strong>A vlen i njëjti nënshkrim nëse ndryshon mesazhi?</strong></p>
     <div class="table report-table" tabindex="0" role="region" aria-label="Krahasimi i nënshkrimit">
     <table><tr><th>Prova</th><th>m që po kontro&shy;llohet</th><th>S</th><th>m′ = S<sup>e</sup> mod n</th><th>Vendimi</th></tr>${rows}</table></div>`;
 }
 
 // Fjalitë e fundit, të ndërtuara nga rezultatet e tabelës.
+function reportConclusion() {
+  if (newSignature === null) {
+    return trialConclusion();
+  }
+  const { m, S } = newSignature;
+  if (m === verification.m) {
+    return `${trialConclusion()} Edhe nënshkrimi i ri del ${S}, sepse mesazhi dhe çelësi janë të njëjtë.`;
+  }
+  return `${trialConclusion()} Nënshkrimi i ri ${S} u krijua me çelësin privat për ${m}, prandaj vlen për ${m}. Nënshkrimi origjinal nuk ndryshoi.`;
+}
+
+// Vendimi për mesazhin e provës me nënshkrimin ekzistues.
 function trialConclusion() {
   const { m, S, recovered } = verification;
   const valid = recovered === m;
@@ -759,10 +764,9 @@ const stepLists = {
   verify: [verifyStep]
 };
 
-// Llogarit hapat deri te "last". Ata që janë gati nuk përsëriten, prandaj
-// një nënshkrim i ruajtur nuk krijohet kurrë përsëri pa dashje.
+// Llogarit hapat deri te "last". Ata që janë gati nuk përsëriten.
 function runSteps(last) {
-  if (currentKeys === null && !(exercise === "verify" ? readPublicKey() : generateKeys())) {
+  if (currentKeys === null && !generateKeys()) {
     return false;
   }
   const steps = stepLists[exercise];
@@ -811,7 +815,8 @@ function renderForm() {
   byId("hint").textContent = (byModulus
     ? "n = p · q, me p dhe q të thjeshtë, tekë, të ndryshëm, nga 3 deri në 997."
     : "p dhe q: të thjeshtë, tekë, të ndryshëm, nga 3 deri në 997.") +
-    " Për e duhet 1 < e < φ(n) dhe PMP(e, φ(n)) = 1. Vlerat m, C dhe S: nga 0 deri në n − 1.";
+    " Për e duhet 1 < e < φ(n) dhe PMP(φ(n), e) = 1. Vlerat m, C dhe S: nga 0 deri në n − 1." +
+    (exercise === "verify" ? " Këto kushte i kontrollon laboratori, sepse n është i vogël. Në praktikë verifikuesi njeh vetëm (n, e)." : "");
 
   byId("field-n").hidden = !byModulus;
   byId("field-p").hidden = byModulus;
@@ -894,7 +899,8 @@ function renderReport(visible) {
   byId("button-try").hidden = !compares || trialOpen;
   byId("trial").hidden = !compares || !trialOpen;
   byId("button-sign-again").hidden = signature === null; // Pa çelësin privat nuk krijohet nënshkrim.
-  byId("report-conclusion").textContent = compares ? trialConclusion() : "";
+  byId("trial-hint").hidden = signature === null;
+  byId("report-conclusion").textContent = compares ? reportConclusion() : "";
 }
 
 function render() {
@@ -922,11 +928,6 @@ function showView(name, step) {
 
 // "Zgjidh ushtrimin" dhe "Shfaq përfundimin".
 function solveExercise() {
-  // Te ushtrimi i plotë nënshkruhet gjithmonë teksti i deshifruar, jo një m e provës së mëparshme.
-  if (exercise === "full" && signature !== null && signature.m !== decryption.recovered) {
-    signature = null;
-    verification = null;
-  }
   if (!runSteps(stepLists[exercise].length - 1)) {
     stopAtError();
     return;
@@ -984,33 +985,31 @@ function tryOtherMessage() {
   byId("input-trial").select();
 }
 
-// Kontrollon mesazhin e provës me të njëjtën S, n dhe e. Nuk krijon nënshkrim.
+// Kontrollon mesazhin e provës me nënshkrimin ekzistues S. Nuk krijon nënshkrim.
 function verifyTrial() {
   const m = readBlock("input-trial", "m");
   trial = m === null ? null : checkSignature(m, verification.S);
+  newSignature = null;
   renderReport(true);
   byId("input-trial").focus();
 }
 
-// Nënshkrim i ri për mesazhin e provës, vetëm me kërkesë të qartë.
+// Krijon një nënshkrim të ri për mesazhin e provës, me çelësin privat.
+// Hyrjet, hapat dhe nënshkrimi origjinal nuk preken, prandaj të dyja mënyrat e shfaqjes mbeten njësoj.
 function signAgain() {
-  const m = readBlock("input-trial", "m");
-  if (m === null) {
-    byId("input-trial").focus();
+  verifyTrial();
+  if (trial === null) {
     return;
   }
-  if (exercise === "sign") {
-    setValue("input-m", m);
-  }
-  createSignature(m);
-  verifySignature();
-  render();
-  byId("button-try").focus();
+  const S = modPow(trial.m, currentKeys.d, currentKeys.n).result;
+  newSignature = checkSignature(trial.m, S);
+  renderReport(true);
 }
 
 function clearTrial() {
   trialOpen = false;
   trial = null;
+  newSignature = null;
   setValue("input-trial", "");
   showError("input-trial", "");
 }
@@ -1018,9 +1017,11 @@ function clearTrial() {
 // Çdo skedë mban vlerat, rezultatet dhe hapin e vet.
 function saveWork() {
   savedWork[tab] = {
-    values: inputIds.map((id) => byId(id).value),
-    trialValue: byId("input-trial").value,
-    exercise, currentKeys, encryption, decryption, signature, verification, trialOpen, trial, view
+    fields: [...inputIds, "input-trial"].map(function (id) {
+      const { value, dataset } = byId(id);
+      return { id: id, value: value, error: dataset.error, dependsOnKeys: dataset.dependsOnKeys === "true" };
+    }),
+    exercise, currentKeys, encryption, decryption, signature, verification, trialOpen, trial, newSignature, view
   };
 }
 
@@ -1036,13 +1037,11 @@ function chooseTab(name) {
     loadExample();
     return;
   }
-  ({ exercise, currentKeys, encryption, decryption, signature, verification, trialOpen, trial, view } = work);
-  inputIds.forEach(function (id, i) {
-    setValue(id, work.values[i]);
-    showError(id, "");
-  });
-  setValue("input-trial", work.trialValue);
-  showError("input-trial", "");
+  ({ exercise, currentKeys, encryption, decryption, signature, verification, trialOpen, trial, newSignature, view } = work);
+  for (const field of work.fields) {
+    setValue(field.id, field.value);
+    showError(field.id, field.error, field.dependsOnKeys);
+  }
   notice = "";
   render();
 }
@@ -1056,13 +1055,20 @@ function chooseGiven() {
   notice = "";
   const p = shortNumber("input-p");
   const q = shortNumber("input-q");
-  if (exercise === "verify" && isEmpty("input-n") && p !== null && q !== null) {
-    setValue("input-n", p * q);
+  const product = p !== null && q !== null ? String(p * q) : "";
+  if (exercise === "verify" && isEmpty("input-n")) {
+    setValue("input-n", product);
+  }
+  // Kthimi te p dhe q: nëse n ndryshoi, p dhe q të vjetër nuk i përkasin më.
+  if (exercise === "sign" && !isEmpty("input-n") && product !== "" && byId("input-n").value.trim() !== product) {
+    setValue("input-p", "");
+    setValue("input-q", "");
+    notice = "n ndryshoi, prandaj shkruaj përsëri p dhe q.";
   }
   render();
 }
 
-// Vlera e fushës për fjalinë e ushtrimit, ose null kur nuk duket si mesazh i mundshëm.
+// Vlera e fushës për prodhimin p · q, ose null kur nuk është numër i shkurtër.
 function shortNumber(id) {
   const text = byId(id).value.trim();
   return /^[0-9]{1,6}$/.test(text) ? text : null;
@@ -1110,15 +1116,14 @@ function loadExample() {
   render();
 }
 
-// n, p, q ose e ndryshoi. n dhe (p, q) nuk shihen kurrë bashkë, prandaj
-// vlera e fshehur që nuk përputhet më zbrazet.
+// n, p, q ose e ndryshoi.
 function onKeyInput(event) {
   const id = event.target.id;
   showError(id, "");
-  const outdated = { "input-n": ["input-p", "input-q"], "input-p": ["input-n"], "input-q": ["input-n"] }[id] ?? [];
-  for (const other of outdated) {
-    setValue(other, "");
-    showError(other, "");
+  // n e fshehur llogaritet përsëri nga p dhe q kur duhet.
+  if (id === "input-p" || id === "input-q") {
+    setValue("input-n", "");
+    showError("input-n", "");
   }
   clearKeys();
   render();
@@ -1132,10 +1137,11 @@ function onBlockInput(event) {
   render();
 }
 
-// Mesazhi i provës ndryshoi: hiqet vetëm vendimi i rreshtit të dytë.
+// Mesazhi i provës ndryshoi: rreshti origjinal mbetet, prova e vjetër hiqet.
 function onTrialInput() {
   showError("input-trial", "");
   trial = null;
+  newSignature = null;
   renderReport(true);
 }
 
